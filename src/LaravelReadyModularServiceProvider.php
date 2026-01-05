@@ -88,4 +88,14 @@ class LaravelReadyModularServiceProvider extends ServiceProvider
             MakeModuleCommand::class,
         ]);
     }
+
+    public function boot()
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                ModuleSeed::class,
+                ModuleInstall::class,
+            ]);
+        }
+    }
 }

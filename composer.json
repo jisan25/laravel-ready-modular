@@ -1,5 +1,6 @@
 {
     "name": "jisan/laravel-ready-modular",
+    "version": "1.0.0",
     "description": "Production ready modular architecture generator for Laravel",
     "type": "library",
     "license": "MIT",
