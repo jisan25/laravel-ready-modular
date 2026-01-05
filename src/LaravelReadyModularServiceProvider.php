@@ -3,33 +3,35 @@
 namespace Jisan\LaravelReadyModular;
 
 use Illuminate\Support\ServiceProvider;
+use Jisan\LaravelReadyModular\Console\ModuleSeed;
+use Jisan\LaravelReadyModular\Console\ModuleInstall;
 use Jisan\LaravelReadyModular\Console\MakeModuleCommand;
-use Jisan\LaravelReadyModular\Generator\ModuleGenerator;
-use Jisan\LaravelReadyModular\Generator\Support\Filesystem;
 
 /*
 |--------------------------------------------------------------------------
 | Generators
 |--------------------------------------------------------------------------
 */
-use Jisan\LaravelReadyModular\Generator\Generators\Common\FolderGenerator;
+use Jisan\LaravelReadyModular\Generator\ModuleGenerator;
+use Jisan\LaravelReadyModular\Generator\Support\Filesystem;
+use Jisan\LaravelReadyModular\Generator\ModuleTypes\CrudModule;
+use Jisan\LaravelReadyModular\Generator\ServiceTypes\CacheService;
+use Jisan\LaravelReadyModular\Generator\ServiceTypes\PlainService;
 use Jisan\LaravelReadyModular\Generator\Generators\Crud\ModelGenerator;
-use Jisan\LaravelReadyModular\Generator\Generators\Crud\MigrationGenerator;
-use Jisan\LaravelReadyModular\Generator\Generators\Crud\ControllerGenerator;
-use Jisan\LaravelReadyModular\Generator\Generators\Crud\RequestGenerator;
-use Jisan\LaravelReadyModular\Generator\Generators\Crud\ResourceGenerator;
 use Jisan\LaravelReadyModular\Generator\Generators\Crud\RouteGenerator;
-use Jisan\LaravelReadyModular\Generator\Generators\Services\PlainServiceGenerator;
-use Jisan\LaravelReadyModular\Generator\Generators\Services\CacheServiceGenerator;
+use Jisan\LaravelReadyModular\Generator\Generators\Crud\RequestGenerator;
+use Jisan\LaravelReadyModular\Generator\Generators\Common\FolderGenerator;
 
 /*
 |--------------------------------------------------------------------------
 | Module & Service Types
 |--------------------------------------------------------------------------
 */
-use Jisan\LaravelReadyModular\Generator\ModuleTypes\CrudModule;
-use Jisan\LaravelReadyModular\Generator\ServiceTypes\PlainService;
-use Jisan\LaravelReadyModular\Generator\ServiceTypes\CacheService;
+use Jisan\LaravelReadyModular\Generator\Generators\Crud\ResourceGenerator;
+use Jisan\LaravelReadyModular\Generator\Generators\Crud\MigrationGenerator;
+use Jisan\LaravelReadyModular\Generator\Generators\Crud\ControllerGenerator;
+use Jisan\LaravelReadyModular\Generator\Generators\Services\CacheServiceGenerator;
+use Jisan\LaravelReadyModular\Generator\Generators\Services\PlainServiceGenerator;
 
 class LaravelReadyModularServiceProvider extends ServiceProvider
 {
