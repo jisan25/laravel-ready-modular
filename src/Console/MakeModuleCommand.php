@@ -39,6 +39,8 @@ class MakeModuleCommand extends Command
         $this->generator->generate($context);
 
         $this->info("✅ Module {$context->name} generated ({$context->moduleType}, {$context->serviceType})");
+
         return self::SUCCESS;
     }
 }
+

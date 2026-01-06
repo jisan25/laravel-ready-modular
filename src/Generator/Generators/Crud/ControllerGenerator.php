@@ -2,71 +2,101 @@
 
 namespace Jisan\LaravelReadyModular\Generator\Generators\Crud;
 
+use Jisan\LaravelReadyModular\Generator\ModuleGenerator;
 use Jisan\LaravelReadyModular\Generator\Support\Filesystem;
 use Jisan\LaravelReadyModular\Generator\Context\ModuleContext;
+use Jisan\LaravelReadyModular\Generator\Contracts\GeneratorInterface;
+use Jisan\LaravelReadyModular\Generator\ServiceTypes\ServiceGeneratorContract;
 
-class ControllerGenerator
+class ControllerGenerator implements GeneratorInterface
 {
-    public function __construct(private Filesystem $fs) {}
+    public function __construct(private Filesystem $fs, private ModuleGenerator $moduleGenerator) {}
 
-    public function generate(ModuleContext $context): void
+    public function generate(ModuleContext $context, ?ServiceGeneratorContract $serviceStrategy = null): void
     {
-        $service = "{$context->name}Service";
+        $module   = $context->name;
+        $service  = "{$module}Service";
+        $request  = "{$module}Request";
+        $resource = "{$module}Resource";
+
+        if (!$serviceStrategy) {
+            throw new \Exception("Service strategy required for ControllerGenerator");
+        }
+
+        $indexCall = $serviceStrategy->indexMethodCall($context);
+        $showCall  = $serviceStrategy->showMethodCall($context);
 
         $content = <<<PHP
 <?php
 
-namespace App\Modules\\{$context->name}\Controllers\Api;
+namespace App\Modules\\{$module}\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\\{$context->name}\Requests\\{$context->name}Request;
-use App\Modules\\{$context->name}\Resources\\{$context->name}Resource;
-use App\Modules\\{$context->name}\Services\\{$service};
+use App\Modules\\{$module}\Requests\\{$request};
+use App\Modules\\{$module}\Resources\\{$resource};
+use App\Modules\\{$module}\Services\\{$service};
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-class {$context->name}Controller extends Controller
+class {$module}Controller extends Controller
 {
     public function __construct(
-        private {$service} \$service
+        private readonly {$service} \$service
     ) {}
 
-    public function index()
+    public function index(Request \$request): AnonymousResourceCollection
     {
-        return {$context->name}Resource::collection(
-            \$this->service->paginate()
+        \$page = (int) \$request->get('page', 1);
+
+        \$data = {$indexCall};
+
+        return {$resource}::collection(\$data);
+    }
+
+    public function store({$request} \$request): JsonResponse
+    {
+        \$record = \$this->service->create(\$request->validated());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Record created successfully.',
+            'data'    => new {$resource}(\$record),
+        ]);
+    }
+
+    public function show(int \$id): {$resource}
+    {
+        return new {$resource}(
+            {$showCall}
         );
     }
 
-    public function store({$context->name}Request \$request)
+    public function update({$request} \$request, int \$id): JsonResponse
     {
-        return new {$context->name}Resource(
-            \$this->service->create(\$request->validated())
-        );
+        \$record = \$this->service->update(\$id, \$request->validated());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Record updated successfully.',
+            'data'    => new {$resource}(\$record),
+        ]);
     }
 
-    public function show(int \$id)
-    {
-        return new {$context->name}Resource(
-            \$this->service->find(\$id)
-        );
-    }
-
-    public function update({$context->name}Request \$request, int \$id)
-    {
-        return new {$context->name}Resource(
-            \$this->service->update(\$id, \$request->validated())
-        );
-    }
-
-    public function destroy(int \$id)
+    public function destroy(int \$id): JsonResponse
     {
         \$this->service->delete(\$id);
-        return response()->json(['success' => true]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Record deleted successfully.',
+        ]);
     }
 }
 PHP;
 
         $this->fs->put(
-            "{$context->path}/Controllers/Api/{$context->name}Controller.php",
+            "{$context->path}/Controllers/Api/{$module}Controller.php",
             $content
         );
     }

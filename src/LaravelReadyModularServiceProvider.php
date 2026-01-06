@@ -12,6 +12,7 @@ use Jisan\LaravelReadyModular\Console\MakeModuleCommand;
 | Generators
 |--------------------------------------------------------------------------
 */
+
 use Jisan\LaravelReadyModular\Generator\ModuleGenerator;
 use Jisan\LaravelReadyModular\Generator\Support\Filesystem;
 use Jisan\LaravelReadyModular\Generator\ModuleTypes\CrudModule;
@@ -21,54 +22,41 @@ use Jisan\LaravelReadyModular\Generator\Generators\Crud\ModelGenerator;
 use Jisan\LaravelReadyModular\Generator\Generators\Crud\RouteGenerator;
 use Jisan\LaravelReadyModular\Generator\Generators\Crud\RequestGenerator;
 use Jisan\LaravelReadyModular\Generator\Generators\Common\FolderGenerator;
-
-/*
-|--------------------------------------------------------------------------
-| Module & Service Types
-|--------------------------------------------------------------------------
-*/
 use Jisan\LaravelReadyModular\Generator\Generators\Crud\ResourceGenerator;
 use Jisan\LaravelReadyModular\Generator\Generators\Crud\MigrationGenerator;
 use Jisan\LaravelReadyModular\Generator\Generators\Crud\ControllerGenerator;
-use Jisan\LaravelReadyModular\Generator\Generators\Services\CacheServiceGenerator;
-use Jisan\LaravelReadyModular\Generator\Generators\Services\PlainServiceGenerator;
+use Jisan\LaravelReadyModular\Generator\Support\LazyGeneratorWrapper;
+use Jisan\LaravelReadyModular\Generator\Support\LazyServiceGeneratorWrapper;
+use Jisan\LaravelReadyModular\Generator\Generators\Common\ServiceProviderGenerator;
+use Jisan\LaravelReadyModular\Generator\Generators\Crud\CacheGenerator;
+use Jisan\LaravelReadyModular\Generator\Generators\Crud\SeederGenerator;
 
 class LaravelReadyModularServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Lightweight bindings only
         $this->app->singleton(Filesystem::class);
-
-        /*
-        |--------------------------------------------------------------------------
-        | CRUD Module Generators
-        |--------------------------------------------------------------------------
-        */
-        $this->app->singleton(CrudModule::class, function ($app) {
-            return new CrudModule([
-                $app->make(FolderGenerator::class),
-                $app->make(ModelGenerator::class),
-                $app->make(MigrationGenerator::class),
-                $app->make(RequestGenerator::class),
-                $app->make(ResourceGenerator::class),
-                $app->make(ControllerGenerator::class),
-                $app->make(RouteGenerator::class),
-            ]);
-        });
-
-        /*
-        |--------------------------------------------------------------------------
-        | Service Types
-        |--------------------------------------------------------------------------
-        */
         $this->app->singleton(PlainService::class);
         $this->app->singleton(CacheService::class);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Main Module Generator
-        |--------------------------------------------------------------------------
-        */
+        // Lazy CRUD module generators
+        $this->app->singleton(CrudModule::class, function ($app) {
+            return new CrudModule([
+                new LazyGeneratorWrapper(fn() => $app->make(FolderGenerator::class)),
+                new LazyGeneratorWrapper(fn() => $app->make(ServiceProviderGenerator::class)),
+                new LazyGeneratorWrapper(fn() => $app->make(ModelGenerator::class)),
+                new LazyGeneratorWrapper(fn() => $app->make(CacheGenerator::class)),
+                new LazyGeneratorWrapper(fn() => $app->make(MigrationGenerator::class)),
+                new LazyGeneratorWrapper(fn() => $app->make(RequestGenerator::class)),
+                new LazyGeneratorWrapper(fn() => $app->make(SeederGenerator::class)),
+                new LazyGeneratorWrapper(fn() => $app->make(ResourceGenerator::class)),
+                new LazyServiceGeneratorWrapper(fn() => $app->make(ControllerGenerator::class)),
+                new LazyGeneratorWrapper(fn() => $app->make(RouteGenerator::class)),
+            ]);
+        });
+
+        // Lazy main generator
         $this->app->singleton(ModuleGenerator::class, function ($app) {
             return new ModuleGenerator(
                 modules: [
@@ -80,24 +68,19 @@ class LaravelReadyModularServiceProvider extends ServiceProvider
                 ]
             );
         });
-
-        /*
-        |--------------------------------------------------------------------------
-        | Command
-        |--------------------------------------------------------------------------
-        */
-        $this->commands([
-            MakeModuleCommand::class,
-        ]);
     }
 
-    public function boot()
+    public function boot(): void
     {
-        if ($this->app->runningInConsole()) {
-            $this->commands([
-                ModuleSeed::class,
-                ModuleInstall::class,
-            ]);
+        if (! $this->app->runningInConsole()) {
+            return;
         }
+
+        // Register commands only when running in console
+        $this->commands([
+            MakeModuleCommand::class,
+            ModuleInstall::class,
+            ModuleSeed::class,
+        ]);
     }
 }

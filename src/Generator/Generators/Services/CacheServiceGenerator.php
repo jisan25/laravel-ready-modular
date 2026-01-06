@@ -12,62 +12,132 @@ class CacheServiceGenerator
 
     public function generate(ModuleContext $context): void
     {
+        $modelClass = $context->name;
+        $serviceClass = $context->name . 'Service';
+
+        // Ensure Services directory exists
+        $dir = "{$context->path}/Services";
+        if (! $this->fs->exists($dir)) {
+            $this->fs->makeDir($dir);
+        }
+
         $content = <<<PHP
 <?php
 
 namespace App\Modules\\{$context->name}\Services;
 
-use App\Modules\\{$context->name}\Models\\{$context->name};
+use App\Modules\\{$context->name}\Models\\{$modelClass};
 use Illuminate\Support\Facades\Cache;
 
-class {$context->name}Service
+class {$serviceClass}
 {
-    protected string \$tag = '{$context->table}';
+    protected \$model;
 
-    public function paginate(int \$page = 1, int \$perPage = 10)
+    public function __construct()
     {
-        return Cache::tags(\$this->tag)->remember(
-            "page_\$page",
-            600,
-            fn () => {$context->name}::paginate(\$perPage)
+        \$this->model = new {$modelClass}();
+    }
+
+    /* ==========================================================
+     | Read Operations (Cached)
+     |========================================================== */
+
+    public function getPaginatedDataWithCache(int \$page, int \$perPage = 10)
+    {
+        \$cacheKey = \$this->getPaginationCacheKey(\$page);
+
+        return Cache::tags(\$this->getCacheTag())->remember(
+            \$cacheKey,
+            \$this->getCacheTtl(),
+            fn() => \$this->getPaginatedData(\$perPage)
         );
     }
 
-    public function find(int \$id)
+    public function getPaginatedData(int \$perPage = 10)
     {
-        return Cache::tags(\$this->tag)->remember(
-            "id_\$id",
-            600,
-            fn () => {$context->name}::findOrFail(\$id)
+        return \$this->model->orderBy('id','desc')->paginate(\$perPage);
+    }
+
+    public function getAll()
+    {
+        return \$this->model->all();
+    }
+
+    public function getById(int \$id)
+    {
+        \$cacheKey = \$this->getByIdCacheKey(\$id);
+
+        return Cache::tags(\$this->getCacheTag())->remember(
+            \$cacheKey,
+            \$this->getCacheTtl(),
+            fn() => \$this->model->findOrFail(\$id)
         );
     }
+
+    /* ==========================================================
+     | Write Operations (Invalidate Cache)
+     |========================================================== */
 
     public function create(array \$data)
     {
-        \$record = {$context->name}::create(\$data);
-        Cache::tags(\$this->tag)->flush();
+        \$record = \$this->model->create(\$data);
+        \$this->flushCache();
         return \$record;
     }
 
     public function update(int \$id, array \$data)
     {
-        \$record = {$context->name}::findOrFail(\$id);
+        \$record = \$this->model->findOrFail(\$id);
         \$record->update(\$data);
-        Cache::tags(\$this->tag)->flush();
+        \$this->flushCache();
         return \$record;
     }
 
     public function delete(int \$id): bool
     {
-        \$deleted = {$context->name}::findOrFail(\$id)->delete();
-        Cache::tags(\$this->tag)->flush();
+        \$record = \$this->model->findOrFail(\$id);
+        \$deleted = \$record->delete();
+        \$this->flushCache();
         return \$deleted;
+    }
+
+    /* ==========================================================
+     | Cache Helpers
+     |========================================================== */
+
+    protected function getCacheTag(): string
+    {
+        return strtolower(class_basename(\$this->model)); // e.g. "country"
+    }
+
+    protected function getPaginationCacheKey(int \$page): string
+    {
+        return \$this->getCacheTag() . "_paginated_page_\${page}";
+    }
+
+    protected function getByIdCacheKey(int \$id): string
+    {
+        return \$this->getCacheTag() . "_by_id_\${id}";
+    }
+
+    protected function getCacheTtl(): int
+    {
+        return config(strtolower(class_basename(\$this->model)) . '_cache.ttl', 600);
+    }
+
+    /* ==========================================================
+     | Cache Invalidation
+     |========================================================== */
+
+    protected function flushCache(): void
+    {
+        Cache::tags(\$this->getCacheTag())->flush();
     }
 }
 PHP;
 
         $this->fs->put(
-            "{$context->path}/Services/{$context->name}Service.php",
+            "{$context->path}/Services/{$serviceClass}.php",
             $content
         );
     }

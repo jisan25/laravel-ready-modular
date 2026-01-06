@@ -11,6 +11,12 @@ class PlainServiceGenerator
 
     public function generate(ModuleContext $context): void
     {
+        // Ensure Services directory exists
+        $dir = "{$context->path}/Services";
+        if (! $this->fs->exists($dir)) {
+            $this->fs->makeDir($dir);
+        }
+
         $content = <<<PHP
 <?php
 
